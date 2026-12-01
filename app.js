@@ -46,7 +46,7 @@ function fromDb(r) {
   return { id: r.id, date: r.date, time: r.time, name: r.name, phone: r.phone || '', phoneKey: r.phone_key || '',
     people: r.people, table: r.table_no || '', notes: r.notes || '', tags: r.tags || [], status: r.status,
     walkin: !!r.walkin, createdAt: r.created_at, updatedAt: r.updated_at,
-    source: r.source || 'staff', email: r.email || '', ref: r.ref || '', reviewSentAt: r.review_sent_at || '' };
+    source: r.source || 'staff', email: r.email || '', ref: r.ref || '', reviewSentAt: r.review_sent_at || '', cameFrom: r.came_from || '' };
 }
 function toDb(b) {
   return { date: b.date, time: b.time, name: b.name, phone: b.phone, phone_key: b.phoneKey, people: b.people,
@@ -250,7 +250,7 @@ function setStatus(b, status) {
 var lastFocus = null;
 function openSheet(id) { lastFocus = document.activeElement; $('scrim').hidden = false; $(id).hidden = false; }
 function closeSheets() {
-  $('scrim').hidden = true; $('tblPicker').hidden = true; $('pplPicker').hidden = true; ['actSheet', 'formSheet', 'menuSheet', 'itemSheet', 'custSheet', 'tblEdSheet'].forEach(function (id) { $(id).hidden = true; });
+  $('scrim').hidden = true; $('tblPicker').hidden = true; $('pplPicker').hidden = true; ['actSheet', 'formSheet', 'menuSheet', 'itemSheet', 'custSheet', 'tblEdSheet', 'srcSheet'].forEach(function (id) { $(id).hidden = true; });
   current = null; if (lastFocus && lastFocus.focus) try { lastFocus.focus({ preventScroll: true }); } catch (e) {}
 }
 $('scrim').addEventListener('click', closeSheets);
@@ -259,7 +259,7 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if
 function openActions(b) {
   current = b;
   $('actTitle').textContent = b.time + ' · ' + (b.name || 'Χωρίς όνομα');
-  $('actSub').textContent = b.people + ' άτομα' + (b.table ? ' · τραπέζι ' + b.table : '') + (b.phone ? ' · ' + b.phone : '') + (b.source === 'online' ? ' · online, κωδικός ' + b.ref + (b.email ? ' · ' + b.email : '') : '');
+  $('actSub').textContent = b.people + ' άτομα' + (b.table ? ' · τραπέζι ' + b.table : '') + (b.phone ? ' · ' + b.phone : '') + (b.source === 'online' ? ' · online' + (b.cameFrom ? ' από ' + srcLabel(b.cameFrom) : '') + ', κωδικός ' + b.ref + (b.email ? ' · ' + b.email : '') : '');
   function btn(id, cls, label, sub) { return '<button type="button" class="act ' + cls + '" id="' + id + '">' + label + (sub ? '<small>' + sub + '</small>' : '') + '</button>'; }
   var h = '';
   if (b.status !== 'seated' && b.status !== 'left') h += btn('a-seat', 'go wide', 'Ήρθε · στο τραπέζι', 'Σημειώνει την άφιξη');
@@ -500,6 +500,36 @@ function openTablesEd() {
   });
 }
 $('m-tables').addEventListener('click', openTablesEd);
+/* ---------------- where online bookings come from ---------------- */
+var SRC_NAMES = { google: 'Google', maps: 'Google Maps', instagram: 'Instagram', facebook: 'Facebook', tripadvisor: 'Tripadvisor', 'qr-menu': 'QR του μενού', direct: 'Απευθείας / άγνωστο', bing: 'Bing' };
+function srcLabel(k) { return SRC_NAMES[k] || k; }
+var srcDays = 30;
+function loadSources() {
+  var since = new Date(Date.now() - srcDays * 864e5).toISOString();
+  $('srcList').innerHTML = '<p class="hint-sm">Φόρτωση…</p>'; $('srcNote').textContent = '';
+  var q = client ? client.from('bookings').select('came_from,people,status').eq('source', 'online').gte('created_at', since).then(function (r) { if (r.error) throw r.error; return r.data; })
+    : store.all().then(function (r) { return r.filter(function (b) { return b.source === 'online'; }).map(function (b) { return { came_from: b.cameFrom, people: b.people, status: b.status }; }); });
+  q.then(function (rows) {
+    var by = {}, total = 0;
+    rows.filter(function (r) { return r.status !== 'cancelled'; }).forEach(function (r) {
+      var k = r.came_from || ''; by[k] = by[k] || { n: 0, p: 0 }; by[k].n++; by[k].p += +r.people || 0; total++;
+    });
+    var keys = Object.keys(by).sort(function (a, b) { return (a === '') - (b === '') || by[b].n - by[a].n; });
+    var max = keys.reduce(function (m, k) { return Math.max(m, by[k].n); }, 0);
+    $('srcList').innerHTML = keys.length ? keys.map(function (k) {
+      var v = by[k], pct = Math.round(v.n * 100 / total);
+      return '<div class="src-row' + (k ? '' : ' old') + '"><b>' + esc(k ? srcLabel(k) : 'Χωρίς στοιχείο (πριν την 1/12)') + '</b><span class="num">' + v.n + ' κρατ. · ' + v.p + ' άτ. · ' + pct + '%</span><i style="width:' + Math.max(2, Math.round(v.n * 100 / max)) + '%"></i></div>';
+    }).join('') : '<p class="hint-sm">Καμία online κράτηση σε αυτή την περίοδο.</p>';
+    $('srcNote').textContent = total ? 'Σύνολο ' + total + ' online κρατήσεις. «Απευθείας / άγνωστο»: πληκτρολόγησαν τη διεύθυνση, ή ήρθαν από εφαρμογή που δεν λέει από πού (συχνά το Instagram).' : '';
+  }).catch(function (e) { $('srcList').innerHTML = '<p class="err">' + esc(errText(e)) + '</p>'; });
+}
+$('m-sources').addEventListener('click', function () { closeSheets(); openSheet('srcSheet'); loadSources(); });
+$('srcRange').addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return; srcDays = +b.dataset.days;
+  this.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); loadSources();
+});
+$('srcClose').addEventListener('click', closeSheets);
+
 $('teList').addEventListener('input', function (e) {
   var el = e.target; if (el.dataset.i == null) return; var r = te.rows[+el.dataset.i];
   r[el.dataset.k] = /people/.test(el.dataset.k) ? parseInt(el.value, 10) || 0 : el.value;
@@ -851,7 +881,7 @@ function openCustomer(k) {
     if (!cv.cur || cv.cur.phone_key !== k) return;
     $('csHist').innerHTML = r.data.map(fromDb).map(function (b) {
       var s = STATUS[b.status] || STATUS.confirmed;
-      return '<div><span class="num"><b>' + esc(fmtDate(b.date)) + '</b> ' + esc(b.time) + '</span><small>' + b.people + ' άτ.' + (b.table ? ' · τραπ. ' + esc(b.table) : '') + (b.source === 'online' ? ' · online' : '') + (b.reviewSentAt ? ' · email κριτικής ' + esc(fmtDate(String(b.reviewSentAt).slice(0, 10))) : '') + (b.notes ? ' · ' + esc(b.notes) : '') + '</small><span class="chip ' + esc(b.status) + '">' + s.l + '</span></div>';
+      return '<div><span class="num"><b>' + esc(fmtDate(b.date)) + '</b> ' + esc(b.time) + '</span><small>' + b.people + ' άτ.' + (b.table ? ' · τραπ. ' + esc(b.table) : '') + (b.source === 'online' ? ' · online' + (b.cameFrom ? ' (' + esc(srcLabel(b.cameFrom)) + ')' : '') : '') + (b.reviewSentAt ? ' · email κριτικής ' + esc(fmtDate(String(b.reviewSentAt).slice(0, 10))) : '') + (b.notes ? ' · ' + esc(b.notes) : '') + '</small><span class="chip ' + esc(b.status) + '">' + s.l + '</span></div>';
     }).join('') || '<p class="hint-sm">Καμία κράτηση.</p>';
   }).catch(function (e) { $('csHist').innerHTML = '<p class="err">' + esc(errText(e)) + '</p>'; });
 }

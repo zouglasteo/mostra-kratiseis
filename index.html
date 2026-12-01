@@ -251,6 +251,12 @@ textarea.input{min-height:70px;resize:vertical}
 .te-row .x{border:0;background:none;color:var(--bad);font-size:1.3rem}
 .te-head{font:600 .66rem var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .te-list{display:grid;gap:6px}
+.src-list{display:grid;gap:10px}
+.src-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:baseline}
+.src-row b{font-weight:700}
+.src-row span{font-size:.88rem;color:var(--muted);text-align:right}
+.src-row i{grid-column:1/-1;display:block;height:8px;border-radius:4px;background:var(--wall);min-width:4px}
+.src-row.old i{background:var(--line)}
 .toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:600;font-size:.9rem;z-index:50;max-width:calc(100% - 32px);text-align:center}
 </style>
 </head>
@@ -466,6 +472,19 @@ textarea.input{min-height:70px;resize:vertical}
   <div class="tp-foot"><button type="button" class="btn ghost" id="tpClear">Χωρίς τραπέζι</button><button type="button" class="btn main" id="tpSave">Αποθήκευση</button></div>
 </div>
 
+<!-- ============ BOOKING SOURCES ============ -->
+<div id="srcSheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="srcTitle" hidden>
+  <div class="grab"></div>
+  <div class="wrap">
+    <h3 id="srcTitle">Από πού έρχονται οι online κρατήσεις</h3>
+    <p class="sub">Η σελίδα καταγράφει από πού ήρθε ο πελάτης πριν κλείσει τραπέζι. Δεν μετράνε οι ακυρωμένες.</p>
+    <div class="tp-zones" id="srcRange" role="group" aria-label="Περίοδος" style="padding:0;margin-bottom:12px"><button type="button" data-days="30" aria-pressed="true">30 μέρες</button><button type="button" data-days="90" aria-pressed="false">3 μήνες</button><button type="button" data-days="365" aria-pressed="false">Χρόνος</button></div>
+    <div id="srcList" class="src-list"></div>
+    <p class="hint-sm" id="srcNote"></p>
+    <div class="formbar"><button type="button" class="btn ghost" id="srcClose">Κλείσιμο</button></div>
+  </div>
+</div>
+
 <!-- ============ TABLES EDITOR ============ -->
 <div id="tblEdSheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="teTitle" hidden>
   <div class="grab"></div>
@@ -488,6 +507,7 @@ textarea.input{min-height:70px;resize:vertical}
     <p class="sub" id="menuSub"></p>
     <div class="menu-list">
       <button type="button" class="act" id="m-cust">Πελάτες<small>Επισκέψεις, ιστορικό, σημειώσεις</small></button>
+      <button type="button" class="act" id="m-sources">Πηγές κρατήσεων<small>Από πού έρχονται οι online πελάτες</small></button>
       <button type="button" class="act" id="m-tables">Τραπέζια<small>Ζώνες, αριθμοί, πόσα άτομα χωράνε</small></button>
       <button type="button" class="act" id="m-menu">Μενού εστιατορίου<small>Τιμές, πιάτα, ό,τι τελείωσε σήμερα</small></button>
       <button type="button" class="act" id="m-export">Εξαγωγή όλων των κρατήσεων<small>Αρχείο CSV για Excel</small></button>
