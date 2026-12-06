@@ -161,8 +161,8 @@ function notes() {
   if (!state.online) h += '<div class="note-bar bad">Χωρίς σύνδεση στο ίντερνετ. Βλέπετε την τελευταία λίστα που φορτώθηκε, και οι αλλαγές δεν θα αποθηκευτούν.</div>';
   if (state.loadError) h += '<div class="note-bar bad">' + esc(state.loadError) + '</div>';
   var booked = state.bookings.filter(function (b) { return b.status !== 'cancelled' && b.status !== 'noshow'; }).reduce(function (n, b) { return n + (+b.people || 0); }, 0);
-  if (booked >= CFG.onlineCapacity && CFG.closedDays.indexOf(d.getDay()) < 0) h += '<div class="note-bar">' + booked + ' άτομα: έκλεισαν οι online κρατήσεις για αυτή τη μέρα (όριο ' + CFG.onlineCapacity + '). Από τηλέφωνο μπορείτε να περάσετε έως ' + CFG.capacity + '.</div>';
-  if (CFG.closedDays.indexOf(d.getDay()) >= 0) h += '<div class="note-bar bad">' + DAYS_LONG[d.getDay()] + ': το μαγαζί είναι κλειστό.</div>';
+  if (isClosedDay(state.date)) h += '<div class="note-bar bad">' + (CFG.closedDays.indexOf(d.getDay()) >= 0 ? DAYS_LONG[d.getDay()] + ': το μαγαζί είναι κλειστό.' : 'Κλειστά αυτή τη μέρα (☰ → Κλειστές μέρες). Η σελίδα δεν δέχεται online κρατήσεις.') + '</div>';
+  else if (booked >= CFG.onlineCapacity) h += '<div class="note-bar">' + booked + ' άτομα: έκλεισαν οι online κρατήσεις για αυτή τη μέρα (όριο ' + CFG.onlineCapacity + '). Από τηλέφωνο μπορείτε να περάσετε έως ' + CFG.capacity + '.</div>';
   $('notes').innerHTML = h;
 }
 function render() {
@@ -250,7 +250,7 @@ function setStatus(b, status) {
 var lastFocus = null;
 function openSheet(id) { lastFocus = document.activeElement; $('scrim').hidden = false; $(id).hidden = false; }
 function closeSheets() {
-  $('scrim').hidden = true; $('tblPicker').hidden = true; $('pplPicker').hidden = true; ['actSheet', 'formSheet', 'menuSheet', 'itemSheet', 'custSheet', 'tblEdSheet', 'srcSheet'].forEach(function (id) { $(id).hidden = true; });
+  $('scrim').hidden = true; $('tblPicker').hidden = true; $('pplPicker').hidden = true; ['actSheet', 'formSheet', 'menuSheet', 'itemSheet', 'custSheet', 'tblEdSheet', 'srcSheet', 'closedSheet'].forEach(function (id) { $(id).hidden = true; });
   current = null; if (lastFocus && lastFocus.focus) try { lastFocus.focus({ preventScroll: true }); } catch (e) {}
 }
 $('scrim').addEventListener('click', closeSheets);
@@ -347,8 +347,8 @@ $('bkForm').addEventListener('submit', function (e) {
   if (!people || people < 1) { err.textContent = 'Τα άτομα πρέπει να είναι τουλάχιστον 1.'; err.hidden = false; return; }
   var date = $('f-date').value || state.date, time = $('f-time').value;
   var day = parseIso(date).getDay();
-  if (!editing && CFG.closedDays.indexOf(day) >= 0 && !err.dataset.okClosed) {
-    err.textContent = DAYS_LONG[day] + ': το μαγαζί είναι κλειστό. Πατήστε ξανά Αποθήκευση αν θέλετε να την περάσετε.'; err.hidden = false; err.dataset.okClosed = '1'; return;
+  if (!editing && isClosedDay(date) && !err.dataset.okClosed) {
+    err.textContent = (CFG.closedDays.indexOf(day) >= 0 ? DAYS_LONG[day] : fmtDate(date)) + ': το μαγαζί είναι κλειστό. Πατήστε ξανά Αποθήκευση αν θέλετε να την περάσετε.'; err.hidden = false; err.dataset.okClosed = '1'; return;
   }
   if (!state.online) { err.textContent = 'Χωρίς σύνδεση στο ίντερνετ. Η κράτηση δεν αποθηκεύτηκε.'; err.hidden = false; return; }
   var row = { date: date, time: time, name: name, phone: phone, phoneKey: phoneKey(phone), people: people,
@@ -500,6 +500,73 @@ function openTablesEd() {
   });
 }
 $('m-tables').addEventListener('click', openTablesEd);
+/* ---------------- closed days (holidays, private events) ---------------- */
+var CLOSED = { dates: [] }, CL_KEY = 'mostra-demo-closed';
+function isClosedDay(iso) { return CFG.closedDays.indexOf(parseIso(iso).getDay()) >= 0 || CLOSED.dates.indexOf(iso) >= 0; }
+function todayIso() { var d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+function pad2(n) { return (n < 10 ? '0' : '') + n; }
+function loadClosed() {
+  if (!client) { try { CLOSED.dates = JSON.parse(localStorage.getItem(CL_KEY) || '[]'); } catch (e) { CLOSED.dates = []; } return Promise.resolve(CLOSED.dates); }
+  return client.from('booking_rules').select('closed_dates').then(function (r) {
+    if (r.error) throw r.error; CLOSED.dates = ((r.data[0] || {}).closed_dates || []).slice().sort(); return CLOSED.dates;
+  });
+}
+function saveClosed(list) {
+  var t = todayIso(), next = list.filter(function (x, i, a) { return x >= t && a.indexOf(x) === i; }).sort();
+  if (!client) { try { localStorage.setItem(CL_KEY, JSON.stringify(next)); } catch (e) {} CLOSED.dates = next; return Promise.resolve(); }
+  return client.from('booking_rules').update({ closed_dates: next }).eq('id', true).then(function (r) { if (r.error) throw r.error; CLOSED.dates = next; });
+}
+function renderClosed() {
+  var t = todayIso(), up = CLOSED.dates.filter(function (x) { return x >= t; });
+  var b = $('clToday'), can = state.date >= t && !isClosedDay(state.date);
+  b.hidden = !can; b.textContent = 'Κλείσιμο της ' + fmtDate(state.date);
+  $('clList').innerHTML = up.length ? up.map(function (x) {
+    return '<div class="cl-row"><div><b>' + esc(fmtDate(x)) + '</b><small id="clc-' + x + '"></small></div><button type="button" class="btn ghost" data-open="' + x + '" aria-label="Άνοιγμα ' + esc(fmtDate(x)) + '">Άνοιγμα</button></div>';
+  }).join('') : '<p class="hint-sm">Καμία. Το μαγαζί είναι ανοιχτό όλες τις μέρες εκτός από Δευτέρα.</p>';
+  if (up.length && client) client.from('bookings').select('date,status').in('date', up).then(function (r) {
+    if (r.error) return; var n = {};
+    r.data.forEach(function (x) { if (x.status === 'confirmed' || x.status === 'seated') n[x.date] = (n[x.date] || 0) + 1; });
+    Object.keys(n).forEach(function (k) { var el = $('clc-' + k); if (el) el.textContent = n[k] + (n[k] === 1 ? ' κράτηση' : ' κρατήσεις') + ' αυτή τη μέρα: ειδοποιήστε τους πελάτες.'; });
+  });
+}
+function daysBetween(a, b) {
+  var out = [], d = parseIso(a), end = parseIso(b || a);
+  if (end < d) { var x = d; d = end; end = x; }
+  for (var i = 0; d <= end && i < 120; i++) { out.push(d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate())); d.setDate(d.getDate() + 1); }
+  return out;
+}
+function addClosed(days) {
+  var err = $('clErr'); err.hidden = true; $('clWarn').hidden = true;
+  var t = todayIso(); days = days.filter(function (x) { return x >= t && CFG.closedDays.indexOf(parseIso(x).getDay()) < 0; });
+  if (!days.length) { err.textContent = 'Διαλέξτε μέρα από σήμερα και μετά (οι Δευτέρες είναι ήδη κλειστές).'; err.hidden = false; return; }
+  saveClosed(CLOSED.dates.concat(days)).then(function () {
+    $('clFrom').value = ''; $('clTo').value = ''; renderClosed(); notes();
+    toast(days.length === 1 ? 'Κλειστά: ' + fmtDate(days[0]) : 'Κλειστά ' + days.length + ' μέρες: ' + fmtDate(days[0]) + ' έως ' + fmtDate(days[days.length - 1]));
+    if (client) client.from('bookings').select('id,status').in('date', days).then(function (r) {
+      var n = r.error ? 0 : r.data.filter(function (x) { return x.status === 'confirmed' || x.status === 'seated'; }).length;
+      if (n) { $('clWarn').textContent = 'Προσοχή: υπάρχουν ήδη ' + n + (n === 1 ? ' κράτηση' : ' κρατήσεις') + ' σε αυτές τις μέρες. Δεν ακυρώνονται μόνες τους: πάρτε τηλέφωνο τους πελάτες.'; $('clWarn').hidden = false; }
+    });
+  }).catch(function (e) { err.textContent = errText(e); err.hidden = false; });
+}
+$('m-closed').addEventListener('click', function () {
+  closeSheets(); $('clErr').hidden = true; $('clWarn').hidden = true; $('clFrom').min = $('clTo').min = todayIso();
+  renderClosed(); openSheet('closedSheet');
+  loadClosed().then(renderClosed).catch(function () {});
+});
+$('clToday').addEventListener('click', function () { addClosed([state.date]); });
+$('clAdd').addEventListener('click', function () {
+  if (!$('clFrom').value) { $('clErr').textContent = 'Διαλέξτε ημερομηνία στο «Από».'; $('clErr').hidden = false; return; }
+  var days = daysBetween($('clFrom').value, $('clTo').value);
+  if (days.length > 60) { $('clErr').textContent = 'Έως 60 μέρες τη φορά.'; $('clErr').hidden = false; return; }
+  addClosed(days);
+});
+$('clList').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-open]'); if (!b) return; var day = b.dataset.open;
+  saveClosed(CLOSED.dates.filter(function (x) { return x !== day; })).then(function () { renderClosed(); notes(); toast('Ανοιχτά ξανά: ' + fmtDate(day)); })
+    .catch(function (e2) { $('clErr').textContent = errText(e2); $('clErr').hidden = false; });
+});
+$('clClose').addEventListener('click', closeSheets);
+
 /* ---------------- where online bookings come from ---------------- */
 var SRC_NAMES = { google: 'Google', maps: 'Google Maps', instagram: 'Instagram', facebook: 'Facebook', tripadvisor: 'Tripadvisor', 'qr-menu': 'QR του μενού', direct: 'Απευθείας / άγνωστο', bing: 'Bing' };
 function srcLabel(k) { return SRC_NAMES[k] || k; }
@@ -912,7 +979,7 @@ $('csDel').addEventListener('click', function () {
 });
 
 /* ---------------- login + boot ---------------- */
-function showApp() { $('loginView').hidden = true; $('menuView').hidden = true; $('custView').hidden = true; $('appView').hidden = false; subscribe(); loadTables().catch(function () {}); }
+function showApp() { $('loginView').hidden = true; $('menuView').hidden = true; $('custView').hidden = true; $('appView').hidden = false; subscribe(); loadTables().catch(function () {}); loadClosed().then(function () { if (state.bookings) notes(); }).catch(function () {}); }
 function showLogin(msg) {
   $('appView').hidden = true; $('menuView').hidden = true; $('custView').hidden = true; $('loginView').hidden = false;
   if (!C.STAFF_EMAIL) $('emailRow').hidden = false;

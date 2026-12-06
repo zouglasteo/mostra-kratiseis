@@ -257,6 +257,14 @@ textarea.input{min-height:70px;resize:vertical}
 .src-row span{font-size:.88rem;color:var(--muted);text-align:right}
 .src-row i{grid-column:1/-1;display:block;height:8px;border-radius:4px;background:var(--wall);min-width:4px}
 .src-row.old i{background:var(--line)}
+.cl-add{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 10px;align-items:end}
+.cl-add .btn{grid-column:1/-1}
+.cl-h{font:600 .7rem var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px}
+.cl-list{display:grid;gap:6px}
+.cl-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.cl-row b{font-weight:700}
+.cl-row small{display:block;color:var(--bad);font-size:.8rem}
+.cl-row .btn{min-height:38px;padding:0 12px}
 .toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:600;font-size:.9rem;z-index:50;max-width:calc(100% - 32px);text-align:center}
 </style>
 </head>
@@ -472,6 +480,26 @@ textarea.input{min-height:70px;resize:vertical}
   <div class="tp-foot"><button type="button" class="btn ghost" id="tpClear">Χωρίς τραπέζι</button><button type="button" class="btn main" id="tpSave">Αποθήκευση</button></div>
 </div>
 
+<!-- ============ CLOSED DAYS ============ -->
+<div id="closedSheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="clTitle" hidden>
+  <div class="grab"></div>
+  <div class="wrap">
+    <h3 id="clTitle">Κλειστές μέρες</h3>
+    <p class="sub">Τις μέρες που προσθέτετε εδώ η σελίδα κρατήσεων τις δείχνει «Κλειστά» και δεν δέχεται online κρατήσεις. Οι Δευτέρες είναι ήδη πάντα κλειστές.</p>
+    <p style="margin:0 0 14px"><button type="button" class="btn main" id="clToday"></button></p>
+    <div class="cl-add">
+      <label class="field"><span>Από</span><input class="input" id="clFrom" type="date"></label>
+      <label class="field"><span>Έως (αν είναι πολλές)</span><input class="input" id="clTo" type="date"></label>
+      <button type="button" class="btn ghost" id="clAdd">Προσθήκη</button>
+    </div>
+    <p class="err" id="clErr" hidden></p>
+    <p class="note-bar" id="clWarn" hidden></p>
+    <h4 class="cl-h">Επόμενες κλειστές μέρες</h4>
+    <div id="clList" class="cl-list"></div>
+    <div class="formbar"><button type="button" class="btn ghost" id="clClose">Κλείσιμο</button></div>
+  </div>
+</div>
+
 <!-- ============ BOOKING SOURCES ============ -->
 <div id="srcSheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="srcTitle" hidden>
   <div class="grab"></div>
@@ -507,6 +535,7 @@ textarea.input{min-height:70px;resize:vertical}
     <p class="sub" id="menuSub"></p>
     <div class="menu-list">
       <button type="button" class="act" id="m-cust">Πελάτες<small>Επισκέψεις, ιστορικό, σημειώσεις</small></button>
+      <button type="button" class="act" id="m-closed">Κλειστές μέρες<small>Αργίες, άδειες, ιδιωτικές εκδηλώσεις</small></button>
       <button type="button" class="act" id="m-sources">Πηγές κρατήσεων<small>Από πού έρχονται οι online πελάτες</small></button>
       <button type="button" class="act" id="m-tables">Τραπέζια<small>Ζώνες, αριθμοί, πόσα άτομα χωράνε</small></button>
       <button type="button" class="act" id="m-menu">Μενού εστιατορίου<small>Τιμές, πιάτα, ό,τι τελείωσε σήμερα</small></button>
