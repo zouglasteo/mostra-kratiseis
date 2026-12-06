@@ -6,7 +6,7 @@ var C = window.MOSTRA_CONFIG || {};
 var CFG = {
   open: C.open || '12:30', lastArrival: C.lastArrival || '22:30', step: C.step || 15,
   closedDays: C.closedDays || [1], lunchEnds: C.lunchEnds || '17:00',
-  capacity: C.capacity || 100, onlineCapacity: C.onlineCapacity || 80, slotLimit: C.slotLimit || 20,
+  capacity: C.capacity || 100, onlineCapacity: C.onlineCapacity || 80, slotLimit: C.slotLimit || 30,
   tags: C.tags || ['Γενέθλια', 'Επέτειος', 'Αλλεργία']
 };
 var DEMO = !C.SUPABASE_URL || !C.SUPABASE_ANON_KEY;
