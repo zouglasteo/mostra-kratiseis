@@ -160,7 +160,7 @@ function notes() {
   if (DEMO) h += '<div class="note-bar demo">Δοκιμαστική λειτουργία: οι κρατήσεις μένουν μόνο σε αυτή τη συσκευή.</div>';
   if (!state.online) h += '<div class="note-bar bad">Χωρίς σύνδεση στο ίντερνετ. Βλέπετε την τελευταία λίστα που φορτώθηκε, και οι αλλαγές δεν θα αποθηκευτούν.</div>';
   if (state.loadError) h += '<div class="note-bar bad">' + esc(state.loadError) + '</div>';
-  var booked = state.bookings.filter(function (b) { return b.status !== 'cancelled' && b.status !== 'noshow'; }).reduce(function (n, b) { return n + (+b.people || 0); }, 0);
+  var booked = state.bookings.filter(function (b) { return b.status !== 'cancelled' && b.status !== 'noshow' && b.status !== 'left'; }).reduce(function (n, b) { return n + (+b.people || 0); }, 0);
   if (isClosedDay(state.date)) h += '<div class="note-bar bad">' + (CFG.closedDays.indexOf(d.getDay()) >= 0 ? DAYS_LONG[d.getDay()] + ': το μαγαζί είναι κλειστό.' : 'Κλειστά αυτή τη μέρα (☰ → Κλειστές μέρες). Η σελίδα δεν δέχεται online κρατήσεις.') + '</div>';
   else if (booked >= CFG.onlineCapacity) h += '<div class="note-bar">' + booked + ' άτομα: έκλεισαν οι online κρατήσεις για αυτή τη μέρα (όριο ' + CFG.onlineCapacity + ' την ημέρα). Από τηλέφωνο μπορείτε να περάσετε κι άλλες.</div>';
   $('notes').innerHTML = h;
