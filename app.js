@@ -162,7 +162,7 @@ function notes() {
   if (state.loadError) h += '<div class="note-bar bad">' + esc(state.loadError) + '</div>';
   var booked = state.bookings.filter(function (b) { return b.status !== 'cancelled' && b.status !== 'noshow'; }).reduce(function (n, b) { return n + (+b.people || 0); }, 0);
   if (isClosedDay(state.date)) h += '<div class="note-bar bad">' + (CFG.closedDays.indexOf(d.getDay()) >= 0 ? DAYS_LONG[d.getDay()] + ': το μαγαζί είναι κλειστό.' : 'Κλειστά αυτή τη μέρα (☰ → Κλειστές μέρες). Η σελίδα δεν δέχεται online κρατήσεις.') + '</div>';
-  else if (booked >= CFG.onlineCapacity) h += '<div class="note-bar">' + booked + ' άτομα: έκλεισαν οι online κρατήσεις για αυτή τη μέρα (όριο ' + CFG.onlineCapacity + '). Από τηλέφωνο μπορείτε να περάσετε έως ' + CFG.capacity + '.</div>';
+  else if (booked >= CFG.onlineCapacity) h += '<div class="note-bar">' + booked + ' άτομα: έκλεισαν οι online κρατήσεις για αυτή τη μέρα (όριο ' + CFG.onlineCapacity + ' την ημέρα). Από τηλέφωνο μπορείτε να περάσετε κι άλλες.</div>';
   $('notes').innerHTML = h;
 }
 function render() {
@@ -180,12 +180,13 @@ function render() {
   var plural = function (n, one, many) { return n + ' ' + (n === 1 ? one : many); };
   $('sExp').innerHTML = sum(exp) + '<span class="sub"> άτ.</span>';
   $('sExpR').textContent = 'Αναμένονται (' + exp.length + ')';
-  $('sSeat').innerHTML = sum(seat) + '<span class="sub"> άτ.</span>';
+  /* 100 = seats in one sitting: only guests at the table now count, not those who left */
+  $('sSeat').innerHTML = sum(seat) + '<span class="sub"> / ' + CFG.capacity + '</span>';
+  $('sSeat').style.color = sum(seat) > CFG.capacity ? 'var(--bad)' : '';
   $('sSeatR').textContent = 'Στο τραπέζι (' + seat.length + ')';
   var tot = sum(live);
-  $('sTot').innerHTML = tot + '<span class="sub"> / ' + CFG.capacity + '</span>';
-  $('sTot').style.color = tot > CFG.capacity ? 'var(--bad)' : '';
-  $('sTotR').textContent = 'Σύνολο (' + live.length + ')';
+  $('sTot').innerHTML = tot + '<span class="sub"> άτ.</span>';
+  $('sTotR').textContent = 'Σύνολο ημέρας (' + live.length + ')';
 
   /* half-hour arrival strip */
   var start = mins(CFG.open) - (mins(CFG.open) % 30), end = mins(CFG.lastArrival), slots = [];
